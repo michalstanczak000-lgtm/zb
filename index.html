@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mines, Plinko, Crash & Towers Game</title>
+    <style>
+        :root {
+            --bg-color: #16182c;
+            --panel-color: #202241;
+            --input-bg: #2a2d56;
+            --accent-gold: #ffb703;
+            --accent-blue: #3b82f6;
+            --text-main: #ffffff;
+            --text-muted: #8b8ea9;
+            --green: #2a9d8f;
+            --red: #e63946;
+            --purple: #8a2be2;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            position: relative;
+        }
+
+        /* Przycisk Admin Panel */
+        .admin-trigger {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+            z-index: 100;
+        }
+        .admin-trigger:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+        }
+
+        /* Modal Admina */
+        .admin-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #1b1d36;
+            border: 2px solid var(--accent-gold);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.7);
+            z-index: 200;
+            width: 300px;
+        }
+        .admin-modal h3 { margin-top: 0; color: var(--accent-gold); }
+        .admin-modal input {
+            width: 100%;
+            padding: 8px;
+            margin: 8px 0;
+            background: var(--input-bg);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            border-radius: 6px;
+        }
+        .admin-modal .admin-btns {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .admin-modal button {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-adm-save { background: var(--green); color: white; }
+        .btn-adm-cancel { background: var(--red); color: white; }
+
+        /* Główny kontener gry */
+        .game-wrapper {
+            background-color: var(--panel-color);
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+            width: 100%;
+            max-width: 460px;
+            z-index: 1;
+            transition: max-width 0.5s ease;
+        }
+
+        /* Styl extended-layout pod Plinko, Crash oraz Towers */
+        .game-wrapper.extended-layout {
+            max-width: 950px;
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 25px;
+        }
+
+        .extended-full-header {
+            grid-column: 1 / -1;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #2d305d;
+            padding-bottom: 15px;
+        }
+
+        .header h2 {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .balance-box {
+            background-color: rgba(255, 183, 3, 0.15);
+            border: 1px dashed var(--accent-gold);
+            color: var(--accent-gold);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .progress-section {
+            background-color: rgba(0, 0, 0, 0.15);
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .progress-container {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .progress-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .progress-bar-bg {
+            background-color: var(--input-bg);
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 4px;
+            transition: width 0.4s ease-out;
+        }
+
+        .fill-target1 { background: linear-gradient(90deg, #3b82f6, #2a9d8f); }
+        .fill-target2 { background: linear-gradient(90deg, #2a9d8f, #ffb703); }
+
+        .setting-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .setting-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-muted);
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .mines-input-container {
+            display: flex;
+            align-items: center;
+            background-color: var(--input-bg);
+            border-radius: 10px;
+            padding: 6px 12px;
+            gap: 10px;
+        }
+
+        .mines-input-container input {
+            width: 50px;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 18px;
+            font-weight: 700;
+            outline: none;
+            text-align: center;
+        }
+
+        .quick-mines {
+            display: flex;
+            gap: 6px;
+            flex-grow: 1;
+            justify-content: flex-end;
+        }
+
+        .quick-btn {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: none;
+            color: var(--text-muted);
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 12px;
+        }
+
+        .quick-btn:hover {
+            background-color: rgba(255, 255, 255, 0.15);
+            color: white;
+        }
+
+        .quick-btn.active {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: var(--accent-blue);
+            border: 1px solid var(--accent-blue);
+        }
+
+        .play-amount-container {
+            display: flex;
+            align-items: center;
+            background-color: var(--input-bg);
+            border-radius: 10px;
+            padding: 10px 14px;
+            gap: 10px;
+        }
+
+        .coin-icon {
+            background-color: var(--accent-gold);
+            color: var(--bg-color);
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 13px;
+        }
+
+        .play-amount-container input {
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 18px;
+            font-weight: 700;
+            outline: none;
+            width: 100%;
+        }
+
+        .native-slider {
+            width: 100%;
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            height: 8px;
+            border-radius: 4px;
+            outline: none;
+            margin: 15px 0;
+            cursor: pointer;
+            display: block;
+            position: relative;
+            z-index: 10;
+        }
+
+        .native-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 0 10px var(--accent-gold);
+            cursor: pointer;
+            border: 2px solid var(--panel-color);
+        }
+
+        .slider-scale {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 2px;
+            margin-top: -5px;
+        }
+        .slider-scale span { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            display: block;
+            position: relative;
+            z-index: 15;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .btn-start { background-color: var(--accent-blue); color: white; }
+        .btn-start:hover { background-color: #2563eb; }
+        
+        .btn-cashout { background-color: var(--green); color: white; display: none; }
+        .btn-cashout:hover { background-color: #1f7a6f; }
+
+        .btn-reset { 
+            background-color: var(--red); 
+            color: white; 
+            animation: pulseGlow 1.5s infinite alternate;
+        }
+        .btn-reset:hover { background-color: #c92a36; }
+
+        .gamble-container {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        
+        .btn-take-normal { background-color: #4a4e69; color: white; }
+        .btn-take-normal:hover { background-color: #3d405b; }
+        
+        .btn-gamble-double { background-color: var(--purple); color: white; font-size: 17px; animation: pulsePurple 1.2s infinite alternate; }
+        .btn-gamble-double:hover { background-color: #721acb; }
+
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 5px rgba(230, 57, 70, 0.4); }
+            100% { box-shadow: 0 0 20px rgba(230, 57, 70, 0.8); }
+        }
+
+        .status-msg {
+            text-align: center;
+            margin: 15px 0 5px 0;
+            font-weight: 600;
+            font-size: 14px;
+            min-height: 20px;
+        }
+
+        #grid {
+            display: grid;
+            gap: 6px;
+            margin: 20px auto 0 auto;
+            justify-content: center;
+            background-color: rgba(0,0,0,0.2);
+            padding: 12px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 410px;
+        }
+
+        .cell {
+            background-color: #2c2f5d;
+            border-radius: 6px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            user-select: none;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            color: transparent;
+            position: relative;
+            transform: scale(0);
+            opacity: 0;
+            animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        .cell::before { content: ""; padding-bottom: 100%; display: block; }
+
+        @keyframes popIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .grid-preview .cell { opacity: 0.5; cursor: not-allowed; }
+        .grid-active .cell { cursor: pointer; opacity: 1; }
+        
+        .cell.safe { 
+            background-color: var(--green) !important; 
+            color: #ffffff !important; 
+            animation: flipReveal 0.25s ease-out forwards; 
+        }
+        .cell.mine { 
+            background-color: var(--red) !important; 
+            color: #ffffff !important; 
+            animation: shakeBoom 0.3s ease-in-out forwards; 
+        }
+
+        @keyframes flipReveal {
+            0% { transform: scale(1) rotateY(0deg); }
+            50% { transform: scale(1.05) rotateY(90deg); }
+            100% { transform: scale(1) rotateY(0deg); }
+        }
+        @keyframes shakeBoom {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px) scale(1.05); }
+            75% { transform: translateX(3px) scale(1.05); }
+        }
+        .cell.disabled { pointer-events: none; }
+
+        /* WIDOKI GRY */
+        #minesView { display: block; }
+        #plinkoView { display: none; }
+        #crashView { display: none; }
+        #towersView { display: none; }
+
+        .plinko-sidebar, .crash-sidebar, .towers-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: rgba(0, 0, 0, 0.15);
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        .plinko-tabs, .crash-tabs, .towers-tabs {
+            display: flex;
+            background: var(--input-bg);
+            border-radius: 8px;
+            padding: 4px;
+        }
+        .tab-manual-mode {
+            flex: 1;
+            padding: 8px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 14px;
+            border-radius: 6px;
+            color: white;
+            background: var(--panel-color);
+            user-select: none;
+        }
+
+        .diff-selectors { display: flex; gap: 8px; }
+        .diff-btn {
+            flex: 1;
+            padding: 10px;
+            background: rgba(255,255,255,0.05);
+            border: none;
+            border-radius: 8px;
+            color: var(--text-muted);
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .diff-btn.active { background: var(--accent-blue); color: white; }
+
+        .row-options { display: flex; gap: 4px; background: var(--input-bg); padding: 6px; border-radius: 8px; justify-content: space-between; }
+        .row-btn { background: transparent; border: none; color: var(--text-muted); font-weight: bold; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+        .row-btn.active { background: var(--panel-color); color: white; }
+
+        /* POPRAWKA: Usunięto błędy scale i nadano sztywne wymiary fizyczne w CSS */
+        .plinko-board-container {
+            background: rgba(0,0,0,0.2);
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            width: 462px; /* Stała bezpieczna szerokość kontenera */
+        }
+        #plinkoCanvas { 
+            background: transparent; 
+            display: block; 
+            width: 432px !important; 
+            height: 360px !important; 
+        }
+        .multipliers-container { display: flex; justify-content: space-between; width: 432px; margin-top: 10px; gap: 4px; }
+        .plinko-mult { flex: 1; text-align: center; padding: 5px 1px; border-radius: 6px; font-size: 10px; font-weight: bold; color: #000; box-shadow: 0 3px 0 rgba(0,0,0,0.3); }
+
+        .max-profit-box { width: 100%; text-align: center; margin-top: 15px; font-size: 13px; font-weight: 600; color: var(--text-muted); border-top: 1px solid rgba(255,255,255,0.05); padding-top: 10px; }
+        .max-profit-box span { color: var(--accent-gold); font-weight: 700; }
+
+        /* Crash Game */
+        .crash-board-container {
+            background: rgba(0,0,0,0.25);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            min-height: 400px;
+        }
+        .crash-history { display: flex; gap: 6px; margin-bottom: 15px; }
+        .history-badge { background: var(--accent-gold); color: #000; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+        .crash-display { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        .crash-main-value { font-size: 54px; font-weight: 800; color: white; margin: 0; text-shadow: 0 0 20px rgba(255,255,255,0.2); }
+        .crash-status-subtext { color: var(--text-muted); font-size: 16px; margin-top: 5px; font-weight: 600; }
+        #crashCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+        /* Towers Game */
+        .towers-board-container {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            flex-direction: row;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+        }
+        .towers-grid {
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 6px;
+            width: 280px;
+        }
+        .towers-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            opacity: 0.4;
+            pointer-events: none;
+        }
+        .towers-row.active { opacity: 1; pointer-events: auto; }
+        .towers-row.passed { opacity: 0.8; pointer-events: none; }
+        
+        .tower-tile {
+            background-color: #2c2f5d;
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 6px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .towers-row.active .tower-tile:hover { background-color: #383c77; transform: scale(1.03); }
+        .tower-tile.safe-hit { background-color: var(--green) !important; color: white; }
+        .tower-tile.mine-hit { background-color: var(--red) !important; color: white; }
+        
+        .towers-multipliers-column {
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            width: 70px;
+            text-align: right;
+        }
+        .towers-mult-label { height: 42px; display: flex; align-items: center; justify-content: flex-end; padding-right: 5px; }
+        .towers-mult-label.current-active { color: var(--accent-gold); font-size: 13px; }
+    </style>
+</head>
+<body>
+
+<button class="admin-trigger" onclick="openAdminModal()">Admin Panel</button>
+
+<div class="admin-modal" id="adminModal">
+    <h3>Zmień Saldo</h3>
+    <input type="password" id="adminPassword" placeholder="Wpisz hasło...">
+    <input type="number" id="adminBalanceInput" placeholder="Nowe saldo monet..." min="0">
+    <div class="admin-btns">
+        <button class="btn-adm-save" onclick="saveAdminSettings()">Zapisz</button>
+        <button class="btn-adm-cancel" onclick="closeAdminModal()">Anuluj</button>
+    </div>
+</div>
+
+<div class="game-wrapper" id="mainWrapper">
+    <div class="extended-full-header full-header-span">
+        <div class="header">
+            <h2 id="gameTitle">Mines Game</h2>
+            <div class="balance-box">
+                <span>SALDO:</span>
+                <span class="coin-icon">B</span>
+                <span id="balance">50</span>
+            </div>
+        </div>
+
+        <div class="progress-section">
+            <div class="progress-container">
+                <div class="progress-labels">
+                    <span id="labelT1">Cel Mały</span>
+                    <span id="target1Label">50 / 500</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div id="target1Bar" class="progress-bar-fill fill-target1"></div>
+                </div>
+            </div>
+            <div class="progress-container">
+                <div class="progress-labels">
+                    <span id="labelT2">Cel Główny</span>
+                    <span id="target2Label">50 / 5000</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div id="target2Bar" class="progress-bar-fill fill-target2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="minesView" style="width: 100%;">
+        <div class="setting-group">
+            <label>Mines</label>
+            <div class="mines-input-container">
+                <input type="number" id="minesCount" min="1" max="99" value="3" oninput="updateMinesFromInput(this.value)">
+                <div class="quick-mines">
+                    <button class="quick-btn" onclick="quickSelectMines(1, this)">1</button>
+                    <button class="quick-btn active" onclick="quickSelectMines(3, this)">3</button>
+                    <button class="quick-btn" onclick="quickSelectMines(5, this)">5</button>
+                    <button class="quick-btn" onclick="quickSelectMines(10, this)">10</button>
+                    <button class="quick-btn" onclick="quickSelectMines(15, this)">15</button>
+                    <button class="quick-btn" onclick="quickSelectMines(20, this)">20</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="setting-group">
+            <label>Play amount (Min: 10)</label>
+            <div class="play-amount-container">
+                <span class="coin-icon">B</span>
+                <input type="number" id="betAmount" value="10" min="10">
+            </div>
+        </div>
+
+        <div class="setting-group">
+            <label>Grid Size: <span id="gridValue">5x5</span></label>
+            <input type="range" id="gridRange" class="native-slider" min="2" max="10" value="5" oninput="handleSliderChange(this.value)">
+            <div class="slider-scale" id="sliderScale"></div>
+        </div>
+
+        <button class="btn btn-start" id="startBtn" onclick="startGame()">Graj</button>
+        <button class="btn btn-cashout" id="cashoutBtn" onclick="preCashoutMenu()">Odbierz wygraną</button>
+        
+        <div class="gamble-container" id="gambleContainer">
+            <button class="btn btn-take-normal" onclick="confirmNormalCashout()">Weź standardową wygraną</button>
+            <button class="btn btn-gamble-double" onclick="executeGamble5050()">Zaryzykuj 50/50 o x2! 🎲</button>
+        </div>
+
+        <button class="btn btn-reset" id="resetBtn" onclick="resetGameBalance()" style="display:none;">Zresetuj Saldo</button>
+        <div class="status-msg" id="statusMsg">Ustaw parametry i rozpocznij grę!</div>
+        <div id="grid" class="grid-preview"></div>
+    </div>
+
+    <div id="plinkoView" style="display: none; contents: inherit;">
+        <div class="plinko-sidebar">
+            <div class="plinko-tabs">
+                <div class="tab-manual-mode">Manual</div>
+            </div>
+
+            <div class="setting-group">
+                <label>Difficulty</label>
+                <div class="diff-selectors">
+                    <button class="diff-btn active" onclick="changePlinkoDiff('easy', this)">Easy</button>
+                    <button class="diff-btn" onclick="changePlinkoDiff('normal', this)">Normal</button>
+                    <button class="diff-btn" onclick="changePlinkoDiff('hard', this)">Hard</button>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <label>Play amount (Min: 25)</label>
+                <div class="play-amount-container">
+                    <span class="coin-icon">B</span>
+                    <input type="number" id="plinkoBet" value="25" min="25" oninput="updateMaxProfitDisplay()">
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <label>Amount of rows</label>
+                <div class="row-options">
+                    <button class="row-btn" onclick="changePlinkoRows(8, this)">8</button>
+                    <button class="row-btn active" onclick="changePlinkoRows(10, this)">10</button>
+                    <button class="row-btn" onclick="changePlinkoRows(12, this)">12</button>
+                    <button class="row-btn" onclick="changePlinkoRows(14, this)">14</button>
+                    <button class="row-btn" onclick="changePlinkoRows(16, this)">16</button>
+                </div>
